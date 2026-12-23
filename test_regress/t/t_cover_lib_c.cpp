@@ -32,27 +32,42 @@ int errors = 0;
 
 const char* name() { return "main"; }
 
-void hier_insert(VerilatedCovContext* covContextp, uint64_t* countp, const char* hierp,
-                 const char* peri) {
+void hier_insert(VerilatedCovContext* covContextp, uint64_t* countp,
+                 std::initializer_list<VerilatedCovParameter> parameters) {
     // This needs to be a function at one line number so all of the
     // line numbers for coverage are constant, otherwise instances won't combine.
-    VL_COVER_INSERT(covContextp, name(), countp, "hier", hierp, "per_instance", peri);
+    VL_COVER_INSERT(covContextp, countp, parameters);
 }
 
 int main() {
     uint32_t covers[1];
     uint64_t coverw[6];
-
     VerilatedCovContext* covContextp = Verilated::defaultContextp()->coveragep();
 
-    VL_COVER_INSERT(covContextp, name(), &covers[0], "comment", "kept_one");
-    VL_COVER_INSERT(covContextp, name(), &coverw[0], "comment", "kept_two");
-    VL_COVER_INSERT(covContextp, name(), &coverw[1], "comment", "lost_three");
+    std::initializer_list<VerilatedCovParameter> kept_one{{"hier", name()},
+                                                          {"comment", "kept_one"}};
+    std::initializer_list<VerilatedCovParameter> kept_two{{"hier", name()},
+                                                          {"comment", "kept_two"}};
+    std::initializer_list<VerilatedCovParameter> lost_three{{"hier", name()},
+                                                            {"comment", "lost_three"}};
 
-    hier_insert(covContextp, &coverw[2], "top.a0.pi", "0");
-    hier_insert(covContextp, &coverw[3], "top.a1.pi", "0");
-    hier_insert(covContextp, &coverw[4], "top.a0.npi", "1");
-    hier_insert(covContextp, &coverw[5], "top.a1.npi", "1");
+    VL_COVER_INSERT(covContextp, &covers[0], kept_one);
+    VL_COVER_INSERT(covContextp, &coverw[0], kept_two);
+    VL_COVER_INSERT(covContextp, &coverw[1], lost_three);
+
+    std::initializer_list<VerilatedCovParameter> p1{
+        {"hier", name()}, {"hier", "top.a0.pi"}, {"per_instance", "0"}};
+    std::initializer_list<VerilatedCovParameter> p2{
+        {"hier", name()}, {"hier", "top.a1.pi"}, {"per_instance", "0"}};
+    std::initializer_list<VerilatedCovParameter> p3{
+        {"hier", name()}, {"hier", "top.a0.npi"}, {"per_instance", "1"}};
+    std::initializer_list<VerilatedCovParameter> p4{
+        {"hier", name()}, {"hier", "top.a1.npi"}, {"per_instance", "1"}};
+
+    hier_insert(covContextp, &coverw[2], p1);
+    hier_insert(covContextp, &coverw[3], p2);
+    hier_insert(covContextp, &coverw[4], p3);
+    hier_insert(covContextp, &coverw[5], p4);
 
     covers[0] = 100;
     coverw[0] = 210;

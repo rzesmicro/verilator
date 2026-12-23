@@ -188,6 +188,17 @@ protected:
         }
     }
     void emitCoverOtherDeclInsert(AstCoverOtherDecl* nodep, bool forceGlobal = false) {
+        const auto putDefault = [&](const std::string& string, bool protect, uint8_t& padding) {
+            std::string out = VIdProtect::protectWordsIf(string, protect);
+            if (!out.empty()) {
+                for (uint8_t i{}; i < padding; ++i) puts(", \"\"");
+                padding = 0;
+                puts(", ");
+                putsQuoted(out);
+            } else {
+                ++padding;
+            }
+        };
         putns(nodep, "vlSelf->__vlCoverInsert(");  // As Declared in emitCoverageDecl
         putCoverageArray(nodep, forceGlobal);
         puts(" + ");
@@ -199,12 +210,12 @@ protected:
         puts(", first");  // Enable, passed from __Vconfigure parameter
         puts(", ");
         puts(!forceGlobal && coverageUsesLocalCounter(nodep) ? "true" : "false");
-        puts(", ");
+        puts(", {");
         putsQuoted(protect(nodep->fileline()->filename()));
         puts(", ");
-        puts(cvtToStr(nodep->fileline()->lineno()));
+        putsQuoted(cvtToStr(nodep->fileline()->lineno()));
         puts(", ");
-        puts(cvtToStr(nodep->offset() + nodep->fileline()->firstColumn()));
+        putsQuoted(cvtToStr(nodep->offset() + nodep->fileline()->firstColumn()));
         puts(", ");
         putsQuoted(
             (!nodep->hier().empty() ? "." : "")
@@ -213,17 +224,14 @@ protected:
         putsQuoted(VIdProtect::protectWordsIf(nodep->page(), nodep->protect()));
         puts(", ");
         putsQuoted(VIdProtect::protectWordsIf(nodep->comment(), nodep->protect()));
-        puts(", ");
-        putsQuoted(nodep->linescov());
-        puts(", ");
-        putsQuoted(VIdProtect::protectWordsIf(nodep->fsmVar(), nodep->protect()));
-        puts(", ");
-        putsQuoted(VIdProtect::protectWordsIf(nodep->fsmFrom(), nodep->protect()));
-        puts(", ");
-        putsQuoted(VIdProtect::protectWordsIf(nodep->fsmTo(), nodep->protect()));
-        puts(", ");
-        putsQuoted(VIdProtect::protectWordsIf(nodep->fsmTag(), nodep->protect()));
-        puts(");\n");
+        // For inserting empty default arguments if only a later one is needed
+        uint8_t padding{};
+        putDefault(nodep->linescov(), false, padding);
+        putDefault(nodep->fsmVar(), nodep->protect(), padding);
+        putDefault(nodep->fsmFrom(), nodep->protect(), padding);
+        putDefault(nodep->fsmTo(), nodep->protect(), padding);
+        putDefault(nodep->fsmTag(), nodep->protect(), padding);
+        puts("});\n");
     }
     void emitCoverToggleDeclInsert(AstCoverToggleDecl* nodep) {
         putns(nodep, "vlSelf->__vlCoverToggleInsert(");  // As Declared in emitCoverageDecl
@@ -243,12 +251,12 @@ protected:
         puts(", first");  // Enable, passed from __Vconfigure parameter
         puts(", ");
         puts(coverageUsesLocalCounter(nodep) ? "true" : "false");
-        puts(", ");
+        puts(", {");
         putsQuoted(protect(nodep->fileline()->filename()));
         puts(", ");
-        puts(cvtToStr(nodep->fileline()->lineno()));
+        putsQuoted(cvtToStr(nodep->fileline()->lineno()));
         puts(", ");
-        puts(cvtToStr(nodep->fileline()->firstColumn()));
+        putsQuoted(cvtToStr(nodep->fileline()->firstColumn()));
         puts(", ");
         putsQuoted(
             (!nodep->hier().empty() ? "." : "")
@@ -257,7 +265,7 @@ protected:
         putsQuoted(VIdProtect::protectWordsIf(nodep->page(), nodep->protect()));
         puts(", ");
         putsQuoted(VIdProtect::protectWordsIf(nodep->comment(), nodep->protect()));
-        puts(");\n");
+        puts("});\n");
     }
 
 public:

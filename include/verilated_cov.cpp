@@ -292,18 +292,13 @@ public:
         m_insertLineno = lineno;
     }
     // Return the caller-owned illegal key, or nullptr on success.
-    const char* insertp(const char* ckeyps[VerilatedCovConst::MAX_KEYS],
-                        const char* valps[VerilatedCovConst::MAX_KEYS])
+    const char* insertp(const VerilatedCovParameter* parameters, size_t size)
         VL_MT_SAFE_EXCLUDES(m_mutex) {
         const VerilatedLockGuard lock{m_mutex};
         assert(m_insertp);
-        // First two key/vals are filename
-        ckeyps[0] = "filename";
-        valps[0] = m_insertFilenamep;
+        const size_t parameterCount = size + 3;
+        assert(parameterCount < VerilatedCovConst::MAX_KEYS);
         const std::string linestr = std::to_string(m_insertLineno);
-        ckeyps[1] = "lineno";
-        // cppcheck-suppress autoVariables  // Used only below for insert
-        valps[1] = linestr.c_str();
         // Default page if not specified
         const char* fnstartp = m_insertFilenamep;
         while (const char* foundp = std::strchr(fnstartp, '/')) fnstartp = foundp + 1;
@@ -311,19 +306,27 @@ public:
         for (; *fnendp && *fnendp != '.'; ++fnendp) {}
         const size_t page_len = fnendp - fnstartp;
         const std::string page_default = "sp_user/" + std::string{fnstartp, page_len};
-        ckeyps[2] = "page";
-        // cppcheck-suppress autoVariables  // Used only below for insert
-        valps[2] = page_default.c_str();
+        const char* const filename = m_insertFilenamep;
+
+        // Provide a few implicit parameters via this virtual accessor
+        const auto parameterAt = [&](size_t i) -> VerilatedCovParameter {
+            switch (i) {
+            case 0: return {"filename", filename};
+            case 1: return {"lineno", linestr.c_str()};
+            case 2: return {"page", page_default.c_str()};
+            default: return parameters[i - 3];
+            }
+        };
 
         // Keys -> strings
-        std::array<std::string, VerilatedCovConst::MAX_KEYS> keys;
-        for (int i = 0; i < VerilatedCovConst::MAX_KEYS; ++i) {
-            if (ckeyps[i] && ckeyps[i][0]) keys[i] = ckeyps[i];
+        std::vector<std::string> keys(parameterCount);
+        for (int i = 0; i < parameterCount; ++i) {
+            if (parameterAt(i).key && parameterAt(i).key[0]) keys[i] = parameterAt(i).key;
         }
         // Ignore empty keys
-        for (int i = 0; i < VerilatedCovConst::MAX_KEYS; ++i) {
+        for (int i = 0; i < parameterCount; ++i) {
             if (!keys[i].empty()) {
-                for (int j = i + 1; j < VerilatedCovConst::MAX_KEYS; ++j) {
+                for (int j = i + 1; j < parameterCount; ++j) {
                     if (keys[i] == keys[j]) {  // Duplicate key.  Keep the last one
                         keys[i] = "";
                         break;
@@ -333,14 +336,14 @@ public:
         }
         // Insert the values
         int addKeynum = 0;
-        for (int i = 0; i < VerilatedCovConst::MAX_KEYS; ++i) {
+        for (int i = 0; i < parameterCount; ++i) {
             const std::string& key = keys[i];
             if (!keys[i].empty()) {
                 if (!legalKey(key)) {
                     VL_DO_CLEAR(delete m_insertp, m_insertp = nullptr);
-                    return ckeyps[i];
+                    return parameterAt(i).key;
                 }
-                const std::string& val = valps[i];
+                const std::string& val = parameterAt(i).value;
                 // std::cout << "   " << __FUNCTION__ << "  " << key << " = " << val << "\n";
                 m_insertp->m_keys[addKeynum] = valueIndex(key);
                 m_insertp->m_vals[addKeynum] = valueIndex(val);
@@ -438,6 +441,26 @@ public:
 };
 
 //=============================================================================
+// VerilatedCovMetadata
+
+std::array<VerilatedCovParameter, 12>
+VerilatedCovMetadata::parameters(const std::string& name, const std::string& fullhier,
+                                 const std::string& commentWithIndex) const {
+    return {{{"hier", name.c_str()},
+             {"filename", filename},
+             {"lineno", lineno},
+             {"column", column},
+             {"hier", fullhier.c_str()},
+             {"page", page},
+             {"comment", commentWithIndex.empty() ? comment : commentWithIndex.c_str()},
+             {(linescov && linescov[0] ? "linescov" : ""), linescov},
+             {(fsmVar && fsmVar[0] ? "fsm_var" : ""), fsmVar},
+             {(fsmFrom && fsmFrom[0] ? "fsm_from" : ""), fsmFrom},
+             {(fsmTo && fsmTo[0] ? "fsm_to" : ""), fsmTo},
+             {(fsmTag && fsmTag[0] ? "fsm_tag" : ""), fsmTag}}};
+}
+
+//=============================================================================
 // VerilatedCovContext
 
 std::string VerilatedCovContext::defaultFilename() VL_MT_SAFE { return impp()->defaultFilename(); }
@@ -472,84 +495,16 @@ void VerilatedCovContext::_inserti(uint32_t* itemp, const void* weightObjectp,
 void VerilatedCovContext::_insertf(const char* filename, int lineno) VL_MT_SAFE {
     impp()->insertf(filename, lineno);
 }
-
-#ifndef DOXYGEN
-#define K(n) const char* key##n
-#define A(n) const char *key##n, const char *valp##n  // Argument list
-#define C(n) key##n, valp##n  // Calling argument list
-#define N(n) "", ""  // Null argument list
-void VerilatedCovContext::_insertp(A(0), A(1), A(2), A(3), A(4), A(5), A(6), A(7), A(8), A(9),
-                                   A(10), A(11), A(12), A(13), A(14), A(15), A(16), A(17), A(18),
-                                   A(19), A(20), A(21), A(22), A(23), A(24), A(25), A(26), A(27),
-                                   A(28), A(29)) VL_MT_SAFE {
-    const char* keyps[VerilatedCovConst::MAX_KEYS]
-        = {nullptr, nullptr, nullptr,  // filename,lineno,page
-           key0,    key1,    key2,    key3,  key4,  key5,  key6,  key7,  key8,  key9,
-           key10,   key11,   key12,   key13, key14, key15, key16, key17, key18, key19,
-           key20,   key21,   key22,   key23, key24, key25, key26, key27, key28, key29};
-    const char* valps[VerilatedCovConst::MAX_KEYS]
-        = {nullptr, nullptr, nullptr,  // filename,lineno,page
-           valp0,   valp1,   valp2,   valp3,  valp4,  valp5,  valp6,  valp7,  valp8,  valp9,
-           valp10,  valp11,  valp12,  valp13, valp14, valp15, valp16, valp17, valp18, valp19,
-           valp20,  valp21,  valp22,  valp23, valp24, valp25, valp26, valp27, valp28, valp29};
-    const char* const illegalKeyp = impp()->insertp(keyps, valps);
-    if (illegalKeyp) {
+void VerilatedCovContext::_insertp(const VerilatedCovParameter* parameters,
+                                   size_t size) VL_MT_SAFE {
+    const char* const illegalKey = impp()->insertp(parameters, size);
+    if (illegalKey) {
         // Fatal exit callbacks may access coverage, so release its mutex first.
         const std::string msg
-            = "Coverage keys of one character, or letter+digit are illegal: "s + illegalKeyp;
+            = "Coverage keys of one character, or letter+digit are illegal: "s + illegalKey;
         VL_FATAL_MT("", 0, "", msg.c_str());
     }
 }
-
-// And versions with fewer arguments  (oh for a language with named parameters!)
-void VerilatedCovContext::_insertp(A(0), A(1), A(2), A(3), A(4), A(5), A(6), A(7), A(8),
-                                   A(9)) VL_MT_SAFE {
-    _insertp(C(0), C(1), C(2), C(3), C(4), C(5), C(6), C(7), C(8), C(9), N(10), N(11), N(12),
-             N(13), N(14), N(15), N(16), N(17), N(18), N(19), N(20), N(21), N(22), N(23), N(24),
-             N(25), N(26), N(27), N(28), N(29));
-}
-void VerilatedCovContext::_insertp(A(0), A(1), A(2), A(3), A(4), A(5), A(6), A(7), A(8), A(9),
-                                   A(10), A(11), A(12), A(13), A(14), A(15), A(16), A(17), A(18),
-                                   A(19)) VL_MT_SAFE {
-    _insertp(C(0), C(1), C(2), C(3), C(4), C(5), C(6), C(7), C(8), C(9), C(10), C(11), C(12),
-             C(13), C(14), C(15), C(16), C(17), C(18), C(19), N(20), N(21), N(22), N(23), N(24),
-             N(25), N(26), N(27), N(28), N(29));
-}
-// Backward compatibility for mixed inserts with integer-valued
-// lineno/column pairs and C-string-valued metadata pairs.
-void VerilatedCovContext::_insertp(A(0), A(1), K(2), int val2, K(3), int val3, A(4), A(5), A(6),
-                                   A(7)) VL_MT_SAFE {
-    const std::string val2str = std::to_string(val2);
-    const std::string val3str = std::to_string(val3);
-    _insertp(C(0), C(1), key2, val2str.c_str(), key3, val3str.c_str(), C(4), C(5), C(6), C(7),
-             N(8), N(9), N(10), N(11), N(12), N(13), N(14), N(15), N(16), N(17), N(18), N(19),
-             N(20), N(21), N(22), N(23), N(24), N(25), N(26), N(27), N(28), N(29));
-}
-// Backward compatibility for mixed inserts with integer-valued
-// lineno/column pairs and additional FSM metadata pairs.
-void VerilatedCovContext::_insertp(A(0), A(1), K(2), int val2, K(3), int val3, A(4), A(5), A(6),
-                                   A(7), A(8), A(9), A(10), A(11)) VL_MT_SAFE {
-    const std::string val2str = std::to_string(val2);
-    const std::string val3str = std::to_string(val3);
-    _insertp(C(0), C(1), key2, val2str.c_str(), key3, val3str.c_str(), C(4), C(5), C(6), C(7),
-             C(8), C(9), C(10), C(11), N(12), N(13), N(14), N(15), N(16), N(17), N(18), N(19),
-             N(20), N(21), N(22), N(23), N(24), N(25), N(26), N(27), N(28), N(29));
-}
-// Backward compatibility for Verilator
-void VerilatedCovContext::_insertp(A(0), A(1), K(2), int val2, K(3), int val3, K(4),
-                                   const std::string& val4, A(5), A(6), A(7)) VL_MT_SAFE {
-    const std::string val2str = std::to_string(val2);
-    const std::string val3str = std::to_string(val3);
-    _insertp(C(0), C(1), key2, val2str.c_str(), key3, val3str.c_str(), key4, val4.c_str(), C(5),
-             C(6), C(7), N(8), N(9), N(10), N(11), N(12), N(13), N(14), N(15), N(16), N(17), N(18),
-             N(19), N(20), N(21), N(22), N(23), N(24), N(25), N(26), N(27), N(28), N(29));
-}
-#undef A
-#undef C
-#undef N
-#undef K
-
-#endif  // DOXYGEN
 
 //=============================================================================
 // VerilatedCov

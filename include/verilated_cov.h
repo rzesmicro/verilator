@@ -65,6 +65,33 @@ class VerilatedCovImp;
 using VerilatedCovWeightFunc = int32_t (*)(const void*);
 
 //=============================================================================
+//  VerilatedCovMetadata
+/// Wrapper for coverage item parameters
+
+struct VerilatedCovParameter final {
+    const char* key{};
+    const char* value{};
+};
+
+struct VerilatedCovMetadata final {
+    const char* filename{};
+    const char* lineno{};
+    const char* column{};
+    const char* hier{};
+    const char* page{};
+    const char* comment{};
+    const char* linescov{};
+    const char* fsmVar{};
+    const char* fsmFrom{};
+    const char* fsmTo{};
+    const char* fsmTag{};
+
+    std::array<VerilatedCovParameter, 12>
+    parameters(const std::string& name, const std::string& fullhier,
+               const std::string& commentWithIndex = "") const;
+};
+
+//=============================================================================
 /// Insert an item for coverage analysis.
 /// The first argument is a pointer to the count to be dumped.
 /// The remaining arguments occur in pairs: A string key, and a value.
@@ -91,17 +118,20 @@ using VerilatedCovWeightFunc = int32_t (*)(const void*);
 ///         // Initialize
 ///         for (int i = 0; i < 10; ++i) m_cases[i] = 0;
 ///         // Insert
-///         for (int i = 0; i < 10; ++i)
-///             VL_COVER_INSERT(covp, name(), &m_cases[i], "comment", "Coverage Case",
-///                             "i", cvtToNumStr(i));
+///         for (int i = 0; i < 10; ++i) {
+///             std::initializer_list<VerilatedCovParameter> parameters{
+///                 {"hier", name()}, {"comment", "Coverage Case"}, {"i", std::to_string(i)}
+///             };
+///             VL_COVER_INSERT(covp, &m_cases[i], parameters);
+///         }
 ///     }
 
-#define VL_COVER_INSERT(covcontextp, name, countp, ...) \
+#define VL_COVER_INSERT(covcontextp, countp, parameters) \
     do { \
         auto const ccontextp = covcontextp; \
         ccontextp->_inserti(countp); \
         ccontextp->_insertf(__FILE__, __LINE__); \
-        ccontextp->_insertp("hier", name, __VA_ARGS__); \
+        ccontextp->_insertp(parameters); \
     } while (false)
 
 inline void VL_COV_TOGGLE_CHG_ST_I(const int width, uint32_t* covp, const IData newData,
@@ -209,34 +239,13 @@ public:
     // _insert2: Set default filename and line number
     void _insertf(const char* filename, int lineno) VL_MT_SAFE;
     // _insert3: Set parameters
-    // We could have just the maximum argument version, but this compiles
-    // much slower (nearly 2x) than having smaller versions also.  However
-    // there's not much more gain in having a version for each number of args.
-#ifndef DOXYGEN
-#define K(n) const char* key##n
-#define A(n) const char *key##n, const char *valp##n  // Argument list
-#define D(n) const char *key##n = nullptr, const char *valp##n = nullptr  // Argument list
-    void _insertp(D(0), D(1), D(2), D(3), D(4), D(5), D(6), D(7), D(8), D(9)) VL_MT_SAFE;
-    void _insertp(A(0), A(1), A(2), A(3), A(4), A(5), A(6), A(7), A(8), A(9), A(10), D(11), D(12),
-                  D(13), D(14), D(15), D(16), D(17), D(18), D(19)) VL_MT_SAFE;
-    void _insertp(A(0), A(1), A(2), A(3), A(4), A(5), A(6), A(7), A(8), A(9), A(10), A(11), A(12),
-                  A(13), A(14), A(15), A(16), A(17), A(18), A(19), A(20), D(21), D(22), D(23),
-                  D(24), D(25), D(26), D(27), D(28), D(29)) VL_MT_SAFE;
-    // Backward compatibility for mixed inserts with integer-valued
-    // lineno/column pairs and C-string-valued metadata pairs.
-    void _insertp(A(0), A(1), K(2), int val2, K(3), int val3, A(4), A(5), A(6), A(7)) VL_MT_SAFE;
-    // Backward compatibility for mixed inserts with integer-valued
-    // lineno/column pairs and additional FSM metadata pairs.
-    void _insertp(A(0), A(1), K(2), int val2, K(3), int val3, A(4), A(5), A(6), A(7), A(8), A(9),
-                  A(10), A(11)) VL_MT_SAFE;
-    // Backward compatibility for Verilator
-    void _insertp(A(0), A(1), K(2), int val2, K(3), int val3, K(4), const std::string& val4, A(5),
-                  A(6), A(7)) VL_MT_SAFE;
+    void _insertp(const VerilatedCovParameter* parameters, size_t size);
 
-#undef K
-#undef A
-#undef D
-#endif  // DOXYGEN
+    // Allows inserting via VL_COVER_INSERT with an initializer list or std::array, etc.
+    template <typename T>
+    auto _insertp(const T& source) {
+        _insertp(std::data(source), source.size());
+    }
 
 protected:
     friend class VerilatedCovImp;

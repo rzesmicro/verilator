@@ -28,13 +28,17 @@ int main(int argc, char** argv) {
             [](void* datap) {
                 VerilatedCovContext* const covp = static_cast<VerilatedCovContext*>(datap);
                 static uint32_t count = 0;
-                VL_COVER_INSERT(covp, "top", &count, "comment", "exit callback");
+                std::initializer_list<VerilatedCovParameter> parameters{
+                    {"hier", "top"}, {"comment", "exit callback"}};
+                VL_COVER_INSERT(covp, &count, parameters);
                 covp->zero();
                 VL_PRINTF("Coverage exit callback completed\n");
             },
             context.coveragep());
         uint32_t count = 0;
-        VL_COVER_INSERT(context.coveragep(), "top", &count, keyp + 5, "value");
+        std::initializer_list<VerilatedCovParameter> parameters{{"hier", "top"},
+                                                                {keyp + 5, "value"}};
+        VL_COVER_INSERT(context.coveragep(), &count, parameters);
     } else {
         // Opening a directory as a file fails without relying on permissions or name limits.
         context.coverageFilename(".");

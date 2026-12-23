@@ -251,21 +251,14 @@ class EmitCHeader final : public EmitCBaseVisitorConst {
             decorateFirst(first, section);
             puts("void __vlCoverInsert(");
             puts(v3Global.opt.threads() > 1 ? "std::atomic<uint32_t>" : "uint32_t");
-            puts("* countp, bool enable, bool localCounter, const char* filenamep, int lineno, "
-                 "int column,\n");
-            puts("const char* hierp, const char* pagep, const char* commentp, const char* "
-                 "linescovp,\n");
-            puts("const char* fsmVarp, const char* fsmFromp, const char* fsmTop, const char* "
-                 "fsmTagp);\n");
+            puts("* countp, bool enable, bool localCounter, VerilatedCovMetadata&& metadata);\n");
         }
 
         if (v3Global.opt.coverageToggle() && !VN_IS(modp, Class)) {
             decorateFirst(first, section);
             puts("void __vlCoverToggleInsert(int begin, int end, bool ranged, ");
             puts(v3Global.opt.threads() > 1 ? "std::atomic<uint32_t>" : "uint32_t");
-            puts("* countp, bool enable, bool localCounter, const char* filenamep, int lineno, "
-                 "int column,\n");
-            puts("const char* hierp, const char* pagep, const char* commentp);\n");
+            puts("* countp, bool enable, bool localCounter, VerilatedCovMetadata&& metadata);\n");
         }
 
         if (v3Global.opt.savable()) {

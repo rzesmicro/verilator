@@ -266,12 +266,7 @@ class EmitCImp final : public EmitCFunc {
             puts("\n// Coverage\n");
             puts("void " + EmitCUtil::prefixNameProtect(m_modp) + "::__vlCoverInsert(");
             puts(v3Global.opt.threads() > 1 ? "std::atomic<uint32_t>" : "uint32_t");
-            puts("* countp, bool enable, bool localCounter, const char* filenamep, int lineno, "
-                 "int column,\n");
-            puts("const char* hierp, const char* pagep, const char* commentp, const char* "
-                 "linescovp,\n");
-            puts("const char* fsmVarp, const char* fsmFromp, const char* fsmTop, const char* "
-                 "fsmTagp) {\n");
+            puts("* countp, bool enable, bool localCounter, VerilatedCovMetadata&& metadata) {\n");
             if (v3Global.opt.threads() > 1) {
                 puts("assert(sizeof(uint32_t) == sizeof(std::atomic<uint32_t>));\n");
                 puts("uint32_t* count32p = reinterpret_cast<uint32_t*>(countp);\n");
@@ -280,7 +275,7 @@ class EmitCImp final : public EmitCFunc {
             }
             // static doesn't need save-restore as is constant
             puts("static uint32_t fake_zero_count = 0;\n");
-            puts("std::string fullhier = std::string{vlNamep} + hierp;\n");
+            puts("std::string fullhier = std::string{vlNamep} + metadata.hier;\n");
             puts("if (!fullhier.empty() && fullhier[0] == '.') fullhier = fullhier.substr(1);\n");
             // Global-counter users still redirect later duplicate instances
             // to fake_zero_count for default collapsed coverage. Object-local
@@ -288,18 +283,8 @@ class EmitCImp final : public EmitCFunc {
             // report each hierarchy independently.
             puts("if (!enable && !localCounter) count32p = &fake_zero_count;\n");
             puts("*count32p = 0;\n");
-            puts("VL_COVER_INSERT(vlSymsp->_vm_contextp__->coveragep(), vlNamep, count32p,");
-            puts("  \"filename\",filenamep,");
-            puts("  \"lineno\",lineno,");
-            puts("  \"column\",column,\n");
-            puts("\"hier\",fullhier.c_str(),");
-            puts("  \"page\",pagep,");
-            puts("  \"comment\",commentp,");
-            puts("  (linescovp[0] ? \"linescov\" : \"\"), linescovp,");
-            puts("  (fsmVarp[0] ? \"fsm_var\" : \"\"), fsmVarp,");
-            puts("  (fsmFromp[0] ? \"fsm_from\" : \"\"), fsmFromp,");
-            puts("  (fsmTop[0] ? \"fsm_to\" : \"\"), fsmTop,");
-            puts("  (fsmTagp[0] ? \"fsm_tag\" : \"\"), fsmTagp);\n");
+            puts("VL_COVER_INSERT(vlSymsp->_vm_contextp__->coveragep(), count32p, "
+                 "metadata.parameters(vlNamep, fullhier));\n");
             puts("}\n");
         }
         if (v3Global.opt.coverageToggle()) {
@@ -308,9 +293,7 @@ class EmitCImp final : public EmitCFunc {
             puts("void " + EmitCUtil::prefixNameProtect(m_modp) + "::__vlCoverToggleInsert(");
             puts("int begin, int end, bool ranged, ");
             puts(v3Global.opt.threads() > 1 ? "std::atomic<uint32_t>" : "uint32_t");
-            puts("* countp, bool enable, bool localCounter, const char* filenamep, int lineno, "
-                 "int column,\n");
-            puts("const char* hierp, const char* pagep, const char* commentp) {\n");
+            puts("* countp, bool enable, bool localCounter, VerilatedCovMetadata&& metadata) {\n");
             if (v3Global.opt.threads() > 1) {
                 puts("assert(sizeof(uint32_t) == sizeof(std::atomic<uint32_t>));\n");
             }
@@ -325,9 +308,9 @@ class EmitCImp final : public EmitCFunc {
             }
             // static doesn't need save-restore as is constant
             puts("static uint32_t fake_zero_count = 0;\n");
-            puts("std::string fullhier = std::string{vlNamep} + hierp;\n");
+            puts("std::string fullhier = std::string{vlNamep} + metadata.hier;\n");
             puts("if (!fullhier.empty() && fullhier[0] == '.') fullhier = fullhier.substr(1);\n");
-            puts("std::string commentWithIndex = commentp;\n");
+            puts("std::string commentWithIndex = metadata.comment;\n");
             puts("if (ranged) commentWithIndex += '[' + std::to_string(i) + ']';\n");
             puts("commentWithIndex += j ? \":0->1\" : \":1->0\";\n");
             // Global-counter users still redirect later duplicate instances
@@ -336,15 +319,8 @@ class EmitCImp final : public EmitCFunc {
             // report each hierarchy independently.
             puts("if (!enable && !localCounter) count32p = &fake_zero_count;\n");
             puts("*count32p = 0;\n");
-            puts("VL_COVER_INSERT(vlSymsp->_vm_contextp__->coveragep(), vlNamep, count32p,");
-            puts("  \"filename\",filenamep,");
-            puts("  \"lineno\",lineno,");
-            puts("  \"column\",column,\n");
-            puts("\"hier\",fullhier.c_str(),");
-            puts("  \"page\",pagep,");
-            puts("  \"comment\",commentWithIndex.c_str(),");
-            puts("  \"\", \"\");\n");  //  linescov argument, but in toggle coverage it is always
-                                       //  empty
+            puts("VL_COVER_INSERT(vlSymsp->_vm_contextp__->coveragep(), count32p, "
+                 "metadata.parameters(vlNamep, fullhier, commentWithIndex));\n");
             puts("++countp;\n");
             puts("}\n");
             puts("}\n");

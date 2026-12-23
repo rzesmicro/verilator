@@ -1338,11 +1338,18 @@ void VlCoverpoint::registerBins(VerilatedCovContext* covcontextp, const char* pa
                               mergeInstances ? &VlCoverpointIf::databaseTypeWeight
                                              : &VlCoverpointIf::databaseItemWeight);
         covcontextp->_insertf(__FILE__, __LINE__);
-        covcontextp->_insertp("hier", full.c_str(), "page", page, "filename", nm.file(), "lineno",
-                              lineStr.c_str(), "column", colStr.c_str(), "bin", binp.c_str(),
-                              binType[0] ? "bin_type" : "", binType, threshKeyp, threshStr.c_str(),
-                              weightKeyp, weightStr.c_str(), groupWeightKeyp,
-                              groupWeightStr.c_str());
+        std::initializer_list<VerilatedCovParameter> parameters{
+            {"hier", full.c_str()},
+            {"page", page},
+            {"filename", nm.file()},
+            {"lineno", lineStr.c_str()},
+            {"column", colStr.c_str()},
+            {"bin", binp.c_str()},
+            {binType[0] ? "bin_type" : "", binType},
+            {threshKeyp, threshStr.c_str()},
+            {weightKeyp, weightStr.c_str()},
+            {groupWeightKeyp, groupWeightStr.c_str()}};
+        covcontextp->_insertp(parameters.begin(), parameters.size());
     }
 }
 #endif  // VM_COVERAGE
@@ -1668,11 +1675,19 @@ void VlCoverCross::registerBins(VerilatedCovContext* covcontextp, const char* pa
                                   mergeInstances ? &VlCoverpointIf::databaseTypeWeight
                                                  : &VlCoverpointIf::databaseItemWeight);
             covcontextp->_insertf(__FILE__, __LINE__);
-            covcontextp->_insertp("hier", full.c_str(), "page", page, "filename", userBin.filep,
-                                  "lineno", binLineStr.c_str(), "column", binColStr.c_str(), "bin",
-                                  bin.c_str(), "cross", "1", binType[0] ? "bin_type" : "", binType,
-                                  threshKeyp, threshStr.c_str(), weightKeyp, weightStr.c_str(),
-                                  groupWeightKeyp, groupWeightStr.c_str());
+            std::initializer_list<VerilatedCovParameter> parameters{
+                {"hier", full.c_str()},
+                {"page", page},
+                {"filename", userBin.filep},
+                {"lineno", binLineStr.c_str()},
+                {"column", binColStr.c_str()},
+                {"bin", bin.c_str()},
+                {"cross", "1"},
+                {binType[0] ? "bin_type" : "", binType},
+                {threshKeyp, threshStr.c_str()},
+                {weightKeyp, weightStr.c_str()},
+                {groupWeightKeyp, groupWeightStr.c_str()}};
+            covcontextp->_insertp(parameters.begin(), parameters.size());
             continue;
         }
         const uint32_t flat = autoIndex(i - explicitCount);
@@ -1688,11 +1703,19 @@ void VlCoverCross::registerBins(VerilatedCovContext* covcontextp, const char* pa
                               mergeInstances ? &VlCoverpointIf::databaseTypeWeight
                                              : &VlCoverpointIf::databaseItemWeight);
         covcontextp->_insertf(__FILE__, __LINE__);
-        covcontextp->_insertp("hier", full.c_str(), "page", page, "filename", m_file, "lineno",
-                              lineStr.c_str(), "column", colStr.c_str(), "bin", bin.c_str(),
-                              "cross", "1", "cross_bins", crossBins.c_str(), threshKeyp,
-                              threshStr.c_str(), weightKeyp, weightStr.c_str(), groupWeightKeyp,
-                              groupWeightStr.c_str());
+        std::initializer_list<VerilatedCovParameter> parameters{
+            {"hier", full.c_str()},
+            {"page", page},
+            {"filename", m_file},
+            {"lineno", lineStr.c_str()},
+            {"column", colStr.c_str()},
+            {"bin", bin.c_str()},
+            {"cross", "1"},
+            {"cross_bins", crossBins.c_str()},
+            {threshKeyp, threshStr.c_str()},
+            {weightKeyp, weightStr.c_str()},
+            {groupWeightKeyp, groupWeightStr.c_str()}};
+        covcontextp->_insertp(parameters.begin(), parameters.size());
     }
 }
 #endif  // VM_COVERAGE
